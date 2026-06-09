@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>eco_toolbox v2 — Ecological Spatial Computing Toolbox</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+/* ============================================================
+   eco_toolbox v2 — QGIS-style Dark Theme
+   ============================================================ */
+:root {
+  --bg:        #1e1e1e;
+  --panel:     #2d2d2d;
+  --input:     #3c3c3c;
+  --border:    #454545;
+  --text:      #dcdcdc;
+  --text-dim:  #999;
+  --accent:    #4a86e8;
+  --accent-hv: #5a96f8;
+  --success:   #4caf50;
+  --warn:      #ff9800;
+  --error:     #f44336;
+  --titlebar:  #1a1a1a;
+  --hover:     #3a3a3a;
+  --active:    #383838;
+  --selected:  rgba(74,134,232,0.25);
+  --radius:    4px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;width:100%;overflow:hidden;font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:12px;color:var(--text);background:var(--bg)}
+
+#app{height:100vh;display:flex;flex-direction:column}
+
+/* ── Menu Bar ── */
+#menubar{height:30px;background:var(--titlebar);display:flex;align-items:center;padding:0 8px;user-select:none;border-bottom:1px solid var(--border)}
+#menubar .app-title{font-weight:700;font-size:13px;color:var(--accent);margin-right:16px}
+#menubar .menu-item{padding:4px 10px;border-radius:3px;cursor:pointer;font-size:12px}
+#menubar .menu-item:hover{background:var(--hover)}
+#menubar .spacer{flex:1}
+#menubar .indicator{display:flex;align-items:center;gap:4px;font-size:11px;margin-left:12px}
+#menubar .dot{width:7px;height:7px;border-radius:50%}
+#menubar .dot.on{background:var(--success)}
+#menubar .dot.off{background:var(--error)}
+
+/* ── Main Area ── */
+#main{flex:1;display:flex;overflow:hidden}
+
+/* ── Left Panel ── */
+#left-panel{width:240px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#left-panel .panel-tabs{display:flex;background:var(--titlebar);border-bottom:1px solid var(--border)}
+#left-panel .panel-tab{flex:1;text-align:center;padding:6px 0;font-size:11px;cursor:pointer;color:var(--text-dim);border-bottom:2px solid transparent}
+#left-panel .panel-tab.active{color:var(--text);border-bottom-color:var(--accent)}
+#left-panel .panel-tab:hover{background:var(--hover)}
+#left-panel .panel-content{flex:1;overflow-y:auto;padding:4px 0}
+
+.collapsible{margin:2px 0}
+.collapsible .header{display:flex;align-items:center;padding:6px 10px;cursor:pointer;font-weight:600;font-size:11px;color:var(--text-dim);text-transform:uppercase}
+.collapsible .header:hover{color:var(--text);background:var(--hover)}
+.collapsible .header .arrow{font-size:10px;margin-right:6px;transition:transform .15s}
+.collapsible.open .header .arrow{transform:rotate(90deg)}
+.collapsible .body{display:none;padding:2px 0 4px 16px}
+.collapsible.open .body{display:block}
+
+.tool-btn{display:block;width:100%;text-align:left;padding:6px 10px;border:none;border-radius:var(--radius);background:transparent;color:var(--text);cursor:pointer;font-size:12px;font-family:inherit;margin:1px 0}
+.tool-btn:hover{background:var(--hover)}
+.tool-btn.run{color:#81c784;font-weight:600}
+.tool-btn.primary{background:var(--accent);color:#fff}
+.tool-btn.primary:hover{background:var(--accent-hv)}
+
+.layer-item{display:flex;align-items:center;padding:3px 10px;cursor:pointer;font-size:11px;border-radius:2px;margin:1px 0}
+.layer-item:hover{background:var(--hover)}
+.layer-item input{margin-right:6px;accent-color:var(--accent)}
+.layer-item .swatch{width:12px;height:12px;border-radius:2px;margin-right:6px;border:1px solid var(--border)}
+
+/* ── Center: Map ── */
+#map-container{flex:1;position:relative}
+#map{height:100%;width:100%}
+
+/* ── Right Panel ── */
+#right-panel{width:280px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#right-panel .panel-header{padding:10px 12px;font-weight:700;font-size:12px;background:var(--titlebar);border-bottom:1px solid var(--border);color:var(--accent)}
+.step-list{flex:1;overflow-y:auto;padding:4px 0}
+.step-item{padding:8px 12px;margin:2px 6px;border-radius:var(--radius);cursor:pointer;transition:background .15s;border-left:3px solid transparent}
+.step-item:hover{background:var(--hover)}
+.step-item.active{background:var(--selected);border-left-color:var(--accent)}
+.step-item.done{background:rgba(76,175,80,0.08);border-left-color:var(--success)}
+.step-item.error{border-left-color:var(--error)}
+.step-item .step-num{display:inline-block;width:22px;height:22px;border-radius:50%;text-align:center;line-height:22px;font-size:10px;font-weight:700;color:#fff;background:#555;margin-right:8px;vertical-align:middle}
+.step-item.active .step-num{background:var(--accent)}
+.step-item.done .step-num{background:var(--success)}
+.step-item.error .step-num{background:var(--error)}
+.step-item .step-label{vertical-align:middle;font-size:12px}
+.step-item .step-hint{font-size:10px;color:var(--text-dim);margin-top:2px;margin-left:32px}
+
+.console-panel{border-top:1px solid var(--border);min-height:120px;max-height:200px;display:flex;flex-direction:column}
+.console-panel .panel-header{font-size:11px;padding:6px 12px}
+.console-output{flex:1;overflow-y:auto;padding:6px 12px;font-family:"Consolas","Courier New",monospace;font-size:10px;background:var(--bg);color:#a0d0a0}
+.console-output .line{margin-bottom:1px;word-break:break-all}
+.console-output .line.warn{color:#ffb74d}
+.console-output .line.err{color:#ef5350}
+.console-output .line.info{color:#64b5f6}
+
+/* ── Status Bar ── */
+#statusbar{height:22px;background:var(--titlebar);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 10px;font-size:10px;color:var(--text-dim)}
+#statusbar span{margin-right:16px}
+
+/* ── Modals ── */
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;justify-content:center;align-items:flex-start;padding-top:50px}
+.modal-overlay.show{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,0.5);width:540px;max-height:85vh;display:flex;flex-direction:column}
+.modal.wide{width:680px}
+.modal-header{padding:10px 16px;background:var(--titlebar);border-bottom:1px solid var(--border);font-weight:700;font-size:13px;display:flex;justify-content:space-between;align-items:center;border-radius:6px 6px 0 0}
+.modal-header .close{font-size:18px;cursor:pointer;padding:2px 6px;border-radius:3px;color:var(--text-dim)}
+.modal-header .close:hover{background:var(--error);color:#fff}
+.modal-body{padding:16px;overflow-y:auto;flex:1}
+.modal-footer{padding:10px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+
+.form-group{margin-bottom:12px}
+.form-group label{display:block;font-weight:600;margin-bottom:3px;font-size:11px;color:var(--text-dim)}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:7px 10px;background:var(--input);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:12px;font-family:inherit}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--accent)}
+.form-group textarea{min-height:80px;font-family:"Consolas",monospace;font-size:11px;resize:vertical}
+.form-hint{font-size:10px;color:var(--text-dim);margin-top:2px}
+.form-row{display:flex;gap:12px}
+.form-row .form-group{flex:1}
+
+.checklist{display:flex;flex-wrap:wrap;gap:6px}
+.checklist label{display:flex;align-items:center;padding:4px 10px;background:var(--input);border:1px solid var(--border);border-radius:var(--radius);font-size:11px;cursor:pointer}
+.checklist label:hover{border-color:var(--accent)}
+.checklist label.selected{background:var(--selected);border-color:var(--accent)}
+.checklist input{margin-right:5px;accent-color:var(--accent);width:auto}
+
+.btn{padding:6px 16px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;font-size:12px;font-family:inherit;background:var(--input);color:var(--text)}
+.btn:hover{background:var(--hover);border-color:#666}
+.btn.accent{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.accent:hover{background:var(--accent-hv)}
+.btn.success{background:var(--success);color:#fff;border-color:var(--success)}
+.btn.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+.btn.danger{background:var(--error);color:#fff;border-color:var(--error)}
+
+.info-box{padding:10px 14px;border-radius:var(--radius);font-size:11px;margin-bottom:12px}
+.info-box.tip{background:rgba(74,134,232,0.1);border-left:3px solid var(--accent)}
+.info-box.warn{background:rgba(255,152,0,0.1);border-left:3px solid var(--warn)}
+.info-box .info-title{font-weight:700;margin-bottom:3px}
+
+/* Wizard / Dual-entry */
+.wizard-options{display:flex;gap:16px;margin-top:16px}
+.wizard-card{flex:1;padding:20px 16px;border:2px solid var(--border);border-radius:8px;cursor:pointer;text-align:center;transition:all .2s}
+.wizard-card:hover{border-color:var(--accent);background:rgba(74,134,232,0.05)}
+.wizard-card .card-icon{font-size:36px;margin-bottom:10px}
+.wizard-card .card-title{font-weight:700;font-size:13px;margin-bottom:6px}
+.wizard-card .card-desc{font-size:11px;color:var(--text-dim)}
+
+/* File drop zone */
+.drop-zone{border:2px dashed var(--border);border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;margin:8px 0}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--accent);background:rgba(74,134,232,0.05)}
+.drop-zone .dz-icon{font-size:28px;margin-bottom:6px}
+.drop-zone .dz-text{font-size:12px;color:var(--text-dim)}
+.file-list{margin-top:8px;max-height:120px;overflow-y:auto}
+.file-list .file-row{display:flex;align-items:center;padding:4px 8px;font-size:11px;border-radius:3px}
+.file-list .file-row:hover{background:var(--hover)}
+.file-list .file-row .remove{color:var(--error);cursor:pointer;margin-left:auto}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Menu Bar -->
+  <div id="menubar">
+    <span class="app-title">🌐 eco_toolbox v2</span>
+    <span class="menu-item" onclick="openModal('modal-wizard')" data-i18n="wizard">📋 Project</span>
+    <span class="menu-item" onclick="openModal('modal-raster')" data-i18n="importRaster">📂 Import Rasters</span>
+    <span class="menu-item" onclick="openModal('modal-gee')" data-i18n="geeClassify">🛰 GEE Classify</span>
+    <span class="menu-item" onclick="openModal('modal-analyze')" data-i18n="pipeline">📊 Pipeline</span>
+    <span class="menu-item" onclick="openModal('modal-tools')" data-i18n="extTools">🔧 Tools</span>
+    <span class="spacer"></span>
+    <span class="menu-item" onclick="toggleLang()" id="btn-lang">🌐 EN</span>
+    <span class="menu-item" onclick="openModal('modal-settings')">⚙ Settings</span>
+    <span class="indicator"><span class="dot off" id="dot-server"></span>Server</span>
+    <span class="indicator"><span class="dot off" id="dot-gee"></span>GEE</span>
+  </div>
+
+  <!-- Main Area -->
+  <div id="main">
+    <!-- LEFT: Toolbox -->
+    <div id="left-panel">
+      <div class="panel-tabs">
+        <div class="panel-tab active" onclick="switchTab('toolbox',this)">🔧 Toolbox</div>
+        <div class="panel-tab" onclick="switchTab('layers',this)">📑 Layers</div>
+      </div>
+      <div class="panel-content" id="tab-toolbox">
+        <div class="collapsible open">
+          <div class="header" onclick="toggleCollapse(this)"><span class="arrow">▶</span> Data Input</div>
+          <div class="body">
+            <button class="tool-btn run" onclick="openModal('modal-wizard')">📋 Project Wizard</button>
+            <button class="tool-btn" onclick="openModal('modal-raster')">📂 Import Rasters</button>
+            <button class="tool-btn" onclick="importAOI()">📍 Import AOI</button>
+            <button class="tool-btn" onclick="importSamples()">🎯 Import Samples</button>
+            <button class="tool-btn" onclick="openModal('modal-gee')">🛰 GEE SVM</button>
+          </div>
+        </div>
+        <div class="collapsible open">
+          <div class="header" onclick="toggleCollapse(this)"><span class="arrow">▶</span> Core Analysis</div>
+          <div class="body">
+            <button class="tool-btn primary" onclick="openModal('modal-analyze')">📊 10-Step Pipeline</button>
+            <button class="tool-btn" onclick="startAnalysisStep('dist')">🌲 ① LandTrendr</button>
+            <button class="tool-btn" onclick="startAnalysisStep('class')">🗺 ② LULC Trends</button>
+            <button class="tool-btn" onclick="startAnalysisStep('land')">📐 ③ Landscape</button>
+          </div>
+        </div>
+        <div class="collapsible">
+          <div class="header" onclick="toggleCollapse(this)"><span class="arrow">▶</span> Extended Tools</div>
+          <div class="body">
+            <button class="tool-btn" onclick="openModal('modal-gwr')">📈 GWR Prediction</button>
+            <button class="tool-btn" onclick="openModal('modal-corridor')">🔗 Corridor Analysis</button>
+            <button class="tool-btn" onclick="generateSynthetic()">🧪 Synthetic Demo</button>
+            <button class="tool-btn" onclick="runFitted()">📉 Fitted TS</button>
+            <button class="tool-btn" onclick="runKShape()">🔬 K-Shape Cluster</button>
+            <button class="tool-btn" onclick="runSAR()">📡 SAR Validate</button>
+          </div>
+        </div>
+        <div class="collapsible">
+          <div class="header" onclick="toggleCollapse(this)"><span class="arrow">▶</span> Results</div>
+          <div class="body">
+            <button class="tool-btn" onclick="openModal('modal-results')">📤 Manage Results</button>
+            <button class="tool-btn" onclick="exportAll()">💾 Export All</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-content" id="tab-layers" style="display:none">
+        <div style="padding:8px 10px;font-size:11px;color:var(--text-dim);">Basemaps</div>
+        <label class="layer-item" onclick="lmap.toggleBase()"><input type="checkbox" checked> OpenStreetMap</label>
+        <label class="layer-item" onclick="lmap.toggleBase()"><input type="checkbox" id="chk-sat"> Esri Satellite</label>
+        <hr style="border-color:var(--border);margin:6px 10px">
+        <div style="padding:8px 10px;font-size:11px;color:var(--text-dim);">Vector Layers</div>
+        <label class="layer-item"><input type="checkbox" id="lyr-aoi" checked onchange="lmap.toggleAOI()"> <span class="swatch" style="background:#ff6d00"></span> AOI Boundary</label>
+        <label class="layer-item"><input type="checkbox" id="lyr-samples" onchange="lmap.toggleSamples()"> <span class="swatch" style="background:#4a86e8"></span> Training Samples</label>
+        <div id="lulc-layers"></div>
+      </div>
+    </div>
+
+    <!-- Hidden file inputs -->
+    <input type="file" id="file-aoi" accept=".geojson,.json,.zip,.shp,.dbf,.shx,.prj" multiple style="display:none" onchange="handleAOIFiles(this.files)">
+    <input type="file" id="file-samples" accept=".geojson,.json,.zip,.shp,.dbf,.shx,.prj" multiple style="display:none" onchange="handleSamplesFiles(this.files)">
+
+    <!-- CENTER: Map -->
+    <div id="map-container"><div id="map"></div></div>
+
+    <!-- RIGHT: Processing Log -->
+    <div id="right-panel">
+      <div class="panel-header">📋 Processing Log</div>
+      <div class="step-list" id="step-list">
+        <div class="step-item active" data-step="0">
+          <span class="step-num">0</span><span class="step-label">Project Ready</span>
+          <div class="step-hint">Select data source to begin</div>
+        </div>
+        <div class="step-item" data-step="1">
+          <span class="step-num">1</span><span class="step-label">Data Input</span>
+          <div class="step-hint">Upload rasters or GEE classify</div>
+        </div>
+        <div class="step-item" data-step="2">
+          <span class="step-num">2</span><span class="step-label">LandTrendr</span>
+          <div class="step-hint">YOD/MAG/DUR/MPY</div>
+        </div>
+        <div class="step-item" data-step="3">
+          <span class="step-num">3</span><span class="step-label">LULC Trends</span>
+          <div class="step-hint">Area & transition matrix</div>
+        </div>
+        <div class="step-item" data-step="4">
+          <span class="step-num">4</span><span class="step-label">Landscape Metrics</span>
+          <div class="step-hint">SHDI/CONTAG/MESH</div>
+        </div>
+        <div class="step-item" data-step="5">
+          <span class="step-num">5</span><span class="step-label">InVEST</span>
+          <div class="step-hint">Carbon·Habitat·Erosion</div>
+        </div>
+        <div class="step-item" data-step="6">
+          <span class="step-num">6</span><span class="step-label">Stats Coupling</span>
+          <div class="step-hint">Corr→OLS→SEM</div>
+        </div>
+        <div class="step-item" data-step="7">
+          <span class="step-num">7</span><span class="step-label">Extended Analysis</span>
+          <div class="step-hint">GWR·Corridor·Report</div>
+        </div>
+      </div>
+      <div class="console-panel">
+        <div class="panel-header">💻 Console</div>
+        <div class="console-output" id="console"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Bar -->
+  <div id="statusbar">
+    <span id="sb-coords">Lon: -, Lat: -</span>
+    <span id="sb-scale">Scale: -</span>
+    <span id="sb-mode">Mode: ready</span>
+    <span style="flex:1"></span>
+    <span id="sb-time">Ready</span>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODALS
+     ============================================================ -->
+
+<!-- Wizard: Choose data source -->
+<div class="modal-overlay" id="modal-wizard">
+  <div class="modal">
+    <div class="modal-header">📋 Project Wizard — Select Data Source<span class="close" onclick="closeModal('modal-wizard')">✕</span></div>
+    <div class="modal-body">
+      <p style="color:var(--text-dim);margin-bottom:8px">eco_toolbox offers two paths. Choose based on your current data:</p>
+      <div class="wizard-options">
+        <div class="wizard-card" onclick="choosePath('local');closeModal('modal-wizard')">
+          <div class="card-icon">💻</div>
+          <div class="card-title">I have LULC rasters</div>
+          <div class="card-desc">I have classified GeoTIFFs from ENVI / ArcGIS / QGIS / GEE<br>→ Import directly, run offline</div>
+        </div>
+        <div class="wizard-card" onclick="choosePath('gee');closeModal('modal-wizard')">
+          <div class="card-icon">🛰</div>
+          <div class="card-title">I need GEE classification</div>
+          <div class="card-desc">No local rasters — use Google Earth Engine<br>→ Online SVM auto-classify & download</div>
+        </div>
+      </div>
+      <div class="info-box tip" style="margin-top:12px">
+        <div class="info-title">💡 Tip</div>
+        If you already classified in ENVI / ArcGIS Pro, choose "I have rasters" for full offline analysis.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-wizard')">Decide later</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Import Local Rasters -->
+<div class="modal-overlay" id="modal-raster">
+  <div class="modal wide">
+    <div class="modal-header">📂 Import LULC Classification Rasters<span class="close" onclick="closeModal('modal-raster')">✕</span></div>
+    <div class="modal-body">
+      <div class="info-box tip">
+        <div class="info-title">📌 Naming Convention</div>
+        Name rasters as <code>lulc_YYYY.tif</code> (e.g. lulc_2013.tif). Pixel values: 1=Water 2=Built-up 3=Unrestored 4=Recovering 5=Stable vegetation. Projection: EPSG:32649 recommended.
+      </div>
+      <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-raster').click()">
+        <div class="dz-icon">📂</div>
+        <div class="dz-text">Click or drag GeoTIFF files here</div>
+        <input type="file" id="file-raster" accept=".tif,.tiff" multiple style="display:none" onchange="handleRasterFiles(this.files)">
+      </div>
+      <div class="file-list" id="raster-list"></div>
+      <div class="form-row" style="margin-top:12px">
+        <div class="form-group">
+          <label>Year Range</label>
+          <div class="form-row">
+            <input type="number" id="raster-year-start" value="2000" placeholder="Start year">
+            <input type="number" id="raster-year-end" value="2024" placeholder="End year">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>CRS</label>
+          <input type="text" id="raster-crs" value="EPSG:32649">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-raster')">Cancel</button>
+      <button class="btn accent" onclick="uploadRasters()">📤 Import & Start Analysis</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: GEE SVM Classification -->
+<div class="modal-overlay" id="modal-gee">
+  <div class="modal">
+    <div class="modal-header">🛰 GEE SVM Classification<span class="close" onclick="closeModal('modal-gee')">✕</span></div>
+    <div class="modal-body">
+      <div class="info-box tip">
+        <div class="info-title">⚡ Simplified Mode</div>
+        Just pick kernel type and two hyperparameters. Everything else (cloud mask, annual composite, spectral indices, GLCM texture, normalization, class balancing, accuracy) is fully automated.
+      </div>
+      <div class="form-group">
+        <label>Sensor / Mode</label>
+        <select id="gee-mode">
+          <option value="landsat">Landsat (L7/L8/L9) — 1984+, 30m</option>
+          <option value="sentinel2">Sentinel-2 — 2018+, 10m</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Start Year</label><input type="number" id="gee-year-start" value="2000" min="1984" max="2025"></div>
+        <div class="form-group"><label>End Year</label><input type="number" id="gee-year-end" value="2024" min="1984" max="2025"></div>
+      </div>
+      <div class="form-group">
+        <label>Kernel</label>
+        <select id="gee-kernel">
+          <option value="RBF" selected>RBF (recommended)</option>
+          <option value="LINEAR">Linear</option>
+          <option value="POLY">Polynomial</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Gamma</label><input type="number" id="gee-gamma" value="1.0" step="0.1" min="0.01"><div class="form-hint">RBF/Polynomial kernel param</div></div>
+        <div class="form-group"><label>Cost (C)</label><input type="number" id="gee-cost" value="100" min="1"><div class="form-hint">Misclassification penalty</div></div>
+      </div>
+      <div class="form-group">
+        <label>GEE Project ID</label>
+        <input type="text" id="gee-project-id" placeholder="your-gcp-project-id">
+        <div class="form-hint">Google Cloud project with Earth Engine API enabled</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-gee')">Cancel</button>
+      <button class="btn accent" onclick="startGEE()">▶ Start Classification</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Analysis Pipeline -->
+<div class="modal-overlay" id="modal-analyze">
+  <div class="modal wide">
+    <div class="modal-header">📊 10-Step Analysis Pipeline<span class="close" onclick="closeModal('modal-analyze')">✕</span></div>
+    <div class="modal-body">
+      <div class="info-box tip">
+        <div class="info-title">🔍 Prerequisites</div>
+        Ensure LULC rasters (lulc_YYYY.tif) and LandTrendr rasters (YOD/MAG/DUR/MPY) are ready. Use "Import Rasters" or "GEE Classify" to obtain them.
+      </div>
+      <div class="form-group">
+        <label>Select steps (default: all)</label>
+        <div class="checklist" id="chk-steps">
+          <label class="selected"><input type="checkbox" value="dist" checked> ① LandTrendr</label>
+          <label class="selected"><input type="checkbox" value="class" checked> ② LULC Trends</label>
+          <label class="selected"><input type="checkbox" value="land" checked> ③ Landscape</label>
+          <label class="selected"><input type="checkbox" value="carbon" checked> ④ Carbon</label>
+          <label class="selected"><input type="checkbox" value="hq" checked> ⑤ Habitat Quality</label>
+          <label class="selected"><input type="checkbox" value="sdr" checked> ⑥ Soil Erosion</label>
+          <label class="selected"><input type="checkbox" value="merge" checked> ⑦ Merge Table</label>
+          <label class="selected"><input type="checkbox" value="corr" checked> ⑧ Correlation</label>
+          <label class="selected"><input type="checkbox" value="regress" checked> ⑨ OLS Regression</label>
+          <label class="selected"><input type="checkbox" value="path" checked> ⑩ SEM Path</label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Three-phase periods</label>
+        <div class="form-row">
+          <div class="form-group"><label style="font-weight:400">Degradation</label><div class="form-row"><input type="number" id="ph-d-start" value="2013"><input type="number" id="ph-d-end" value="2016"></div></div>
+          <div class="form-group"><label style="font-weight:400">Transition</label><div class="form-row"><input type="number" id="ph-t-start" value="2017"><input type="number" id="ph-t-end" value="2020"></div></div>
+          <div class="form-group"><label style="font-weight:400">Consolidation</label><div class="form-row"><input type="number" id="ph-c-start" value="2021"><input type="number" id="ph-c-end" value="2025"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-analyze')">Cancel</button>
+      <button class="btn" onclick="genConfig()">⚙ Gen Config</button>
+      <button class="btn accent" onclick="runAnalysis()">▶ Run All</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: GWR Scenario Prediction -->
+<div class="modal-overlay" id="modal-gwr">
+  <div class="modal">
+    <div class="modal-header">📈 GWR Scenario Prediction<span class="close" onclick="closeModal('modal-gwr')">✕</span></div>
+    <div class="modal-body">
+      <div class="info-box tip">
+        <div class="info-title">💡 Description</div>
+        Predict ecosystem services under different restoration scenarios. Apply per-zone growth factors; outputs predicted carbon/habitat quality/soil erosion change by zone.
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Model</label><select id="gwr-model"><option value="mgwr" selected>mgwr GWR (adaptive bisquare)</option><option value="ols">OLS (global)</option></select></div>
+        <div class="form-group"><label>Cell size (m)</label><input type="number" id="gwr-cell" value="100"></div>
+      </div>
+      <div class="form-group">
+        <label>Restoration zones & growth factors</label>
+        <textarea id="gwr-zones" rows="4">{"core":1.5,"buffer":1.2,"periphery":1.0}</textarea>
+        <div class="form-hint">JSON: zone name → growth multiplier (e.g. core ×1.5)</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-gwr')">Cancel</button>
+      <button class="btn accent" onclick="runGWR()">▶ Run Prediction</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Corridor Analysis -->
+<div class="modal-overlay" id="modal-corridor">
+  <div class="modal">
+    <div class="modal-header">🔗 Corridor Analysis<span class="close" onclick="closeModal('modal-corridor')">✕</span></div>
+    <div class="modal-body">
+      <div class="info-box tip">
+        <div class="info-title">💡 Description</div>
+        Identify ecological corridors between restoration patches using minimum-cost path analysis. Builds resistance graph with networkx, accumulates multi-source flow, outputs priority-ranked corridors.
+      </div>
+      <div class="form-group"><label>Resistance source</label><select id="cor-resistance"><option value="lulc">LULC Classification</option><option value="disturbance">LandTrendr MAG</option></select></div>
+      <div class="form-row">
+        <div class="form-group"><label>Min patch area (ha)</label><input type="number" id="cor-min-area" value="5"></div>
+        <div class="form-group"><label>Max corridor distance (m)</label><input type="number" id="cor-max-dist" value="5000"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-corridor')">Cancel</button>
+      <button class="btn accent" onclick="runCorridor()">▶ Run Analysis</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Extended Tools -->
+<div class="modal-overlay" id="modal-tools">
+  <div class="modal">
+    <div class="modal-header">🔧 Extended Tools<span class="close" onclick="closeModal('modal-tools')">✕</span></div>
+    <div class="modal-body">
+      <button class="tool-btn" onclick="closeModal('modal-tools');openModal('modal-gwr')" style="padding:12px;margin:4px 0">
+        <strong>📈 GWR Scenario Prediction</strong><br><span style="font-size:10px;color:var(--text-dim)">Spatially-varying ecosystem service change under restoration scenarios</span>
+      </button>
+      <button class="tool-btn" onclick="closeModal('modal-tools');openModal('modal-corridor')" style="padding:12px;margin:4px 0">
+        <strong>🔗 Corridor Analysis</strong><br><span style="font-size:10px;color:var(--text-dim)">Identify key ecological corridors between habitat patches</span>
+      </button>
+      <button class="tool-btn" onclick="closeModal('modal-tools');generateSynthetic()" style="padding:12px;margin:4px 0">
+        <strong>🧪 Synthetic Demo</strong><br><span style="font-size:10px;color:var(--text-dim)">Generate synthetic Dabaoshan data to smoke-test full pipeline</span>
+      </button>
+      <button class="tool-btn" onclick="closeModal('modal-tools');runFitted()" style="padding:12px;margin:4px 0">
+        <strong>📉 Fitted Time Series</strong><br><span style="font-size:10px;color:var(--text-dim)">LandTrendr fitted TS → trend slope + recovery rate</span>
+      </button>
+      <button class="tool-btn" onclick="closeModal('modal-tools');runKShape()" style="padding:12px;margin:4px 0">
+        <strong>🔬 K-Shape Clustering</strong><br><span style="font-size:10px;color:var(--text-dim)">SBD distance clustering → auto-classify disturbance-recovery patterns</span>
+      </button>
+      <button class="tool-btn" onclick="closeModal('modal-tools');runSAR()" style="padding:12px;margin:4px 0">
+        <strong>📡 SAR Validate</strong><br><span style="font-size:10px;color:var(--text-dim)">Sentinel-1 radar cross-validation of optical LandTrendr results</span>
+      </button>
+      <button class="tool-btn" onclick="closeModal('modal-tools');exportAll()" style="padding:12px;margin:4px 0">
+        <strong>💾 Export All</strong><br><span style="font-size:10px;color:var(--text-dim)">Package all CSVs, figures, and GeoPackages into a zip</span>
+      </button>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-tools')">Close</button></div>
+  </div>
+</div>
+
+<!-- Modal: Results -->
+<div class="modal-overlay" id="modal-results">
+  <div class="modal">
+    <div class="modal-header">📤 Results<span class="close" onclick="closeModal('modal-results')">✕</span></div>
+    <div class="modal-body">
+      <div id="results-list" style="max-height:300px;overflow-y:auto"><p style="color:var(--text-dim)">No results yet. Run the analysis pipeline first.</p></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-results')">Close</button>
+      <button class="btn accent" onclick="refreshResults()">🔄 Refresh</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Settings -->
+<div class="modal-overlay" id="modal-settings">
+  <div class="modal">
+    <div class="modal-header">⚙ Settings<span class="close" onclick="closeModal('modal-settings')">✕</span></div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Language</label>
+        <select id="set-lang" onchange="applyLang(this.value)">
+          <option value="en" selected>English</option>
+          <option value="zh">中文 (Chinese)</option>
+        </select>
+      </div>
+      <div class="info-box tip" style="margin-top:12px">
+        <div class="info-title">Directories</div>
+        <span style="font-size:10px;color:var(--text-dim)">Create subfolders under workspace/ first, then set paths below.</span>
+      </div>
+      <div class="form-group"><label>Input Rasters</label><input type="text" id="set-rasters"></div>
+      <div class="form-group"><label>LandTrendr Rasters</label><input type="text" id="set-landtrendr"></div>
+      <div class="form-group"><label>Analysis Output</label><input type="text" id="set-output"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-settings')">Cancel</button>
+      <button class="btn" onclick="resetSettings()">Reset</button>
+      <button class="btn accent" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     SCRIPTS
+     ============================================================ -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// =============================================================================
+//  eco_toolbox v2 — Frontend Logic
+// =============================================================================
+const API = '/api';
+const STATE = {
+  path: null,
+  serverOn: false,
+  geeOn: false,
+  currentStep: 0,
+  stepStatus: {},
+  rasterFiles: [],
+  tasks: {},
+  lang: 'en',
+};
+
+// ── i18n ──
+const I18N = {
+  en: {
+    title: 'eco_toolbox v2',
+    subtitle: 'Ecological Spatial Computing Toolbox',
+    project: 'Project', dataInput: 'Data Input', coreAnalysis: 'Core Analysis',
+    extTools: 'Extended Tools', results: 'Results',
+    wizard: 'New Project Wizard', importRaster: 'Import Local Rasters',
+    importAOI: 'Import AOI Boundary', importSamples: 'Import Training Samples',
+    geeClassify: 'GEE Classification', pipeline: '10-Step Analysis Pipeline',
+    gwr: 'GWR Scenario Prediction', corridor: 'Corridor Analysis',
+    synthetic: 'Synthetic Data Demo', fitted: 'Fitted Time Series',
+    kshape: 'K-Shape Clustering', sar: 'SAR Cross-Validation',
+    mapTools: 'Map Tools', layers: 'Layers', processingLog: 'Processing Log',
+    console: 'Console', basemap: 'Basemap: OpenStreetMap',
+    toggleBase: 'Toggle: OSM / Esri Satellite',
+    ready: 'Project ready — select data source', dataOk: 'Data input',
+    ltStep: 'LandTrendr Disturbance', lulcStep: 'LULC Trends',
+    landStep: 'Landscape Metrics', investStep: 'InVEST Estimation',
+    statStep: 'Statistical Coupling', extStep: 'Extended Analysis',
+    lon: 'Lon', lat: 'Lat', mode: 'Mode: not selected', server: 'Server',
+    gee: 'GEE', settings: 'Settings',
+  },
+  zh: {
+    title: 'eco_toolbox v2',
+    subtitle: '生态空间计算工具箱',
+    project: '项目', dataInput: '数据输入', coreAnalysis: '核心分析',
+    extTools: '扩展工具', results: '结果',
+    wizard: '新建项目向导', importRaster: '导入本地栅格',
+    importAOI: '导入AOI边界', importSamples: '导入训练样本',
+    geeClassify: 'GEE 遥感分类', pipeline: '10步生态分析管道',
+    gwr: 'GWR 场景预测', corridor: '生态廊道分析',
+    synthetic: '合成数据 Demo', fitted: '全时序拟合分析',
+    kshape: 'K-Shape 时序聚类', sar: 'SAR 交叉验证',
+    mapTools: '地图工具', layers: '图层', processingLog: '处理日志',
+    console: '控制台', basemap: '底图: OpenStreetMap',
+    toggleBase: '切换: OSM / Esri 卫星',
+    ready: '项目就绪 — 选择数据来源', dataOk: '数据输入',
+    ltStep: 'LandTrendr 扰动', lulcStep: 'LULC 趋势',
+    landStep: '景观指数', investStep: 'InVEST 估算',
+    statStep: '统计耦合', extStep: '扩展分析',
+    lon: '经度', lat: '纬度', mode: '模式: 未选择', server: '服务器',
+    gee: 'GEE', settings: '设置',
+  }
+};
+function t(key) { return (I18N[STATE.lang]||I18N.en)[key] || key; }
+function toggleLang() {
+  STATE.lang = STATE.lang === 'en' ? 'zh' : 'en';
+  document.getElementById('btn-lang').textContent = STATE.lang === 'en' ? '🌐 EN' : '🌐 中文';
+  document.getElementById('set-lang').value = STATE.lang;
+  applyUIText();
+  api_post('/api/settings', {language: STATE.lang}).catch(()=>{});
+}
+function applyLang(lang) { STATE.lang = lang; applyUIText(); saveSettings(); }
+function applyUIText() {
+  // Update status bar
+  sb('mode', t('mode'));
+  // Key buttons
+  const map = {
+    'btn-lang': STATE.lang === 'en' ? '🌐 EN' : '🌐 中文',
+  };
+  for (const [id, txt] of Object.entries(map)) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  }
+}
+
+// ── Settings ──
+async function loadSettings() {
+  try {
+    const r = await fetch(API+'/settings'); const s = await r.json();
+    STATE.lang = s.language || 'en';
+    document.getElementById('set-lang').value = STATE.lang;
+    document.getElementById('set-rasters').value = s.input_rasters_dir || '';
+    document.getElementById('set-landtrendr').value = s.landtrendr_dir || '';
+    document.getElementById('set-output').value = s.output_dir || '';
+    applyUIText();
+  } catch(e) {}
+}
+async function saveSettings() {
+  const payload = {
+    language: STATE.lang,
+    input_rasters_dir: document.getElementById('set-rasters').value,
+    landtrendr_dir: document.getElementById('set-landtrendr').value,
+    output_dir: document.getElementById('set-output').value,
+  };
+  try {
+    await fetch(API+'/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    log('✓ Settings saved', 'info');
+    closeModal('modal-settings');
+  } catch(e) { log('Save failed: '+e, 'err'); }
+}
+async function resetSettings() {
+  await fetch(API+'/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({language:'en'})});
+  loadSettings();
+}
+
+// ── Console ──
+function log(msg, cls='') {
+  const el = document.getElementById('console');
+  const t = new Date().toLocaleTimeString();
+  el.innerHTML += `<div class="line ${cls}">[${t}] ${msg}</div>`;
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── Status Bar ──
+function sb(key, txt) { const e = document.getElementById('sb-'+key); if(e) e.textContent = txt; }
+
+// ── Modals ──
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+document.addEventListener('click', e => { if(e.target.classList.contains('modal-overlay')) e.target.classList.remove('show'); });
+
+// ── Collapsible panels ──
+function toggleCollapse(el) {
+  el.parentElement.classList.toggle('open');
+}
+function switchTab(name, el) {
+  document.querySelectorAll('#left-panel .panel-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-toolbox').style.display = name==='toolbox'?'':'none';
+  document.getElementById('tab-layers').style.display = name==='layers'?'':'none';
+}
+
+// ── Checklist toggle ──
+document.addEventListener('change', e => {
+  if(e.target.closest('.checklist')) {
+    e.target.closest('label').classList.toggle('selected', e.target.checked);
+  }
+});
+
+// ── Step List ──
+function setStep(n, status) {
+  STATE.stepStatus[n] = status;
+  STATE.currentStep = n;
+  document.querySelectorAll('.step-item').forEach(el => {
+    const s = parseInt(el.dataset.step);
+    el.classList.remove('active','done','error');
+    if(STATE.stepStatus[s] === 'done') el.classList.add('done');
+    else if(STATE.stepStatus[s] === 'running') el.classList.add('active');
+    else if(s === n) el.classList.add('active');
+  });
+}
+
+// ── Dual-entry path selection ──
+function choosePath(path) {
+  STATE.path = path;
+  sb('mode', `Mode: ${path==='local'?'Local rasters':'GEE online'}`);
+  setStep(1, 'active');
+  if(path === 'local') {
+    log('📂 已选择「本地栅格」模式 — 请导入 LULC GeoTIFF', 'info');
+    setTimeout(() => openModal('modal-raster'), 300);
+  } else {
+    log('🛰 已选择「GEE 分类」模式 — 请配置 SVM 参数', 'info');
+    setTimeout(() => openModal('modal-gee'), 300);
+  }
+}
+
+// ── Local Raster Import ──
+function handleRasterFiles(files) {
+  STATE.rasterFiles = Array.from(files);
+  const list = document.getElementById('raster-list');
+  list.innerHTML = STATE.rasterFiles.map((f,i) =>
+    `<div class="file-row"><span>📄 ${f.name}</span><span style="color:var(--text-dim);margin-left:8px">${(f.size/1024/1024).toFixed(1)} MB</span><span class="remove" onclick="STATE.rasterFiles.splice(${i},1);handleRasterFiles(new DataTransfer().files)">✕</span></div>`
+  ).join('');
+}
+
+// Drag & drop
+const dz = document.getElementById('drop-zone');
+if(dz) {
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('drag');
+    handleRasterFiles(e.dataTransfer.files);
+  });
+}
+
+// ── AOI Import ──
+function importAOI() {
+  document.getElementById('file-aoi').click();
+}
+
+async function handleAOIFiles(fileList) {
+  const files = Array.from(fileList);
+  if (!files.length) return;
+  log(`📍 导入AOI: ${files.map(f=>f.name).join(', ')} (${files.length} files)...`);
+  const fd = new FormData();
+  files.forEach(f => fd.append('files', f));
+  try {
+    const r = await fetch(API+'/aoi/upload', { method:'POST', body:fd });
+    const d = await r.json();
+    if (d.status === 'ok') {
+      log(`✓ AOI已加载: ${d.filename}`, 'info');
+      lmap.setAOI(d.geojson, d.center);
+      sb('mode', `AOI: ${files[0].name}`);
+    } else { log(`AOI导入失败: ${d.message}`, 'err'); }
+  } catch(e) { log('AOI上传失败: '+e, 'err'); }
+}
+
+// ── Training Samples Import ──
+function importSamples() {
+  document.getElementById('file-samples').click();
+}
+
+async function handleSamplesFiles(fileList) {
+  const files = Array.from(fileList);
+  if (!files.length) return;
+  log(`🎯 导入训练样本: ${files.map(f=>f.name).join(', ')} (${files.length} files)...`);
+  const fd = new FormData();
+  files.forEach(f => fd.append('files', f));
+  fd.append('class_field', 'lc');
+  try {
+    const r = await fetch(API+'/samples/upload-shp', { method:'POST', body:fd });
+    const d = await r.json();
+    if (d.status === 'ok') {
+      log(`✓ 样本已加载: ${d.total_features} 个点, ${Object.keys(d.classes).length} 类`, 'info');
+      lmap.setSamples(d.classes, d.class_names);
+      document.getElementById('lyr-samples').checked = true;
+      sb('mode', `样本: ${files[0].name} (${d.total_features} pts)`);
+    } else { log(`样本导入失败: ${d.message}`, 'err'); }
+  } catch(e) { log('样本上传失败: '+e, 'err'); }
+}
+
+async function uploadRasters() {
+  if(STATE.rasterFiles.length === 0) { log('请先选择栅格文件', 'warn'); return; }
+  log(`📤 正在上传 ${STATE.rasterFiles.length} 个栅格文件...`);
+  const fd = new FormData();
+  STATE.rasterFiles.forEach(f => fd.append('rasters', f));
+  fd.append('year_start', document.getElementById('raster-year-start').value);
+  fd.append('year_end', document.getElementById('raster-year-end').value);
+  fd.append('crs', document.getElementById('raster-crs').value);
+  try {
+    const r = await fetch(API+'/raster/upload', { method:'POST', body:fd });
+    const d = await r.json();
+    log(`✓ ${d.message}`, 'info');
+    closeModal('modal-raster');
+    setStep(1, 'done');
+    setStep(2, 'active');
+    sb('mode', 'Mode: Local rasters — offline ready');
+  } catch(e) { log('上传失败: '+e, 'err'); }
+}
+
+// ── GEE SVM ──
+async function startGEE() {
+  const pid = document.getElementById('gee-project-id').value;
+  if(!pid) { log('请输入 GEE 项目 ID', 'warn'); return; }
+  const payload = {
+    mode: document.getElementById('gee-mode').value,
+    start_year: parseInt(document.getElementById('gee-year-start').value),
+    end_year: parseInt(document.getElementById('gee-year-end').value),
+    kernel: document.getElementById('gee-kernel').value,
+    gamma: parseFloat(document.getElementById('gee-gamma').value),
+    cost: parseFloat(document.getElementById('gee-cost').value),
+    project_id: pid
+  };
+  log(`🛰 启动 ${payload.mode} SVM (kernel=${payload.kernel}, gamma=${payload.gamma}, cost=${payload.cost})...`);
+  try {
+    const r = await fetch(API+'/classify/start', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+    });
+    const d = await r.json();
+    log(`✓ GEE 分类任务已提交: ${d.task_id}`, 'info');
+    closeModal('modal-gee');
+    setStep(1, 'done');
+    setStep(2, 'running');
+    sb('mode', 'Mode: GEE online');
+    STATE.tasks[d.task_id] = 'classifying';
+    pollTask(d.task_id);
+  } catch(e) { log('GEE 启动失败: '+e, 'err'); }
+}
+
+async function pollTask(taskId) {
+  const poll = async () => {
+    try {
+      const r = await fetch(API+'/classify/status/'+taskId);
+      const d = await r.json();
+      if(d.status === 'done') {
+        log(`✅ 分类完成! 共 ${d.result?.years||'?'} 年`, 'info');
+        setStep(2, 'done');
+        setStep(3, 'active');
+        return;
+      }
+      if(d.status === 'error') { log('分类失败: '+d.message, 'err'); return; }
+      log(`  进度: ${d.progress||0}% — ${d.current||''}`, 'info');
+      setTimeout(poll, 3000);
+    } catch(e) { setTimeout(poll, 5000); }
+  };
+  poll();
+}
+
+// ── Analysis Pipeline ──
+async function genConfig() {
+  const steps = [...document.querySelectorAll('#chk-steps input:checked')].map(c => c.value);
+  const payload = {
+    steps, crs: 'EPSG:32649',
+    phases: {
+      degradation: [parseInt(document.getElementById('ph-d-start').value), parseInt(document.getElementById('ph-d-end').value)],
+      transition: [parseInt(document.getElementById('ph-t-start').value), parseInt(document.getElementById('ph-t-end').value)],
+      consolidation: [parseInt(document.getElementById('ph-c-start').value), parseInt(document.getElementById('ph-c-end').value)]
+    }
+  };
+  try {
+    const r = await fetch(API+'/config/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    const d = await r.json();
+    log('⚙ 分析配置已生成: '+d.path, 'info');
+  } catch(e) { log('生成配置失败: '+e, 'err'); }
+}
+
+async function runAnalysis() {
+  const steps = [...document.querySelectorAll('#chk-steps input:checked')].map(c => c.value);
+  log(`📊 启动 ${steps.length} 步生态分析管道: ${steps.join(', ')}...`);
+  try {
+    const r = await fetch(API+'/analysis/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({steps})});
+    const d = await r.json();
+    log(`✓ 分析管道已启动: ${d.task_id}`, 'info');
+    closeModal('modal-analyze');
+    setStep(3, 'running');
+    STATE.tasks[d.task_id] = 'analyzing';
+    log('各步骤结果将依次显示在右侧面板', 'info');
+  } catch(e) { log('启动分析失败: '+e, 'err'); }
+}
+
+async function startAnalysisStep(stepId) {
+  log(`▶ 执行单步: ${stepId}...`);
+  try {
+    const r = await fetch(API+'/analysis/step/'+stepId, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({})});
+    const d = await r.json();
+    log(`  ${d.message||'已提交'}`, 'info');
+  } catch(e) { log(`步骤 ${stepId} 失败: `+e, 'err'); }
+}
+
+// ── Extended Tools ──
+async function runGWR() {
+  log('📈 启动 GWR 场景预测...');
+  const payload = {
+    model: document.getElementById('gwr-model').value,
+    cell_size: parseInt(document.getElementById('gwr-cell').value),
+    zones: JSON.parse(document.getElementById('gwr-zones').value)
+  };
+  try {
+    const r = await fetch(API+'/pipeline/gwr', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    const d = await r.json();
+    log(`✓ GWR 预测完成: ${d.summary||''}`, 'info');
+    setStep(7, 'done');
+  } catch(e) { log('GWR 失败: '+e, 'err'); }
+}
+
+async function runCorridor() {
+  log('🔗 启动生态廊道分析...');
+  const payload = {
+    resistance: document.getElementById('cor-resistance').value,
+    min_area: parseFloat(document.getElementById('cor-min-area').value),
+    max_dist: parseInt(document.getElementById('cor-max-dist').value)
+  };
+  try {
+    const r = await fetch(API+'/pipeline/corridor', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    const d = await r.json();
+    log(`✓ 廊道分析完成: ${d.summary||''}`, 'info');
+    setStep(7, 'done');
+  } catch(e) { log('廊道分析失败: '+e, 'err'); }
+}
+
+async function generateSynthetic() {
+  log('🧪 生成合成测试数据...');
+  try {
+    const r = await fetch(API+'/pipeline/synthetic', {method:'POST'});
+    const d = await r.json();
+    log(`✓ 合成数据已生成: ${d.path||''}`,`info`);
+    log('  可直接运行全部分析步骤进行验证','info');
+  } catch(e) { log('合成数据生成失败: '+e, 'err'); }
+}
+
+async function runFitted() {
+  log('📉 启动全时序拟合分析...');
+  try {
+    const r = await fetch(API+'/pipeline/fitted', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({index:'NBR',year_start:2000,year_end:2024})});
+    const d = await r.json();
+    log(`✓ 拟合分析完成: ${JSON.stringify(d.result?.summary||'')}`, 'info');
+    setStep(6, 'done');
+  } catch(e) { log('拟合分析失败: '+e, 'err'); }
+}
+
+async function runKShape() {
+  log('🔬 启动 K-Shape 时序聚类...');
+  try {
+    const r = await fetch(API+'/pipeline/kshape', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({max_clusters:8, max_samples:5000})});
+    const d = await r.json();
+    log(`✓ 聚类完成: ${d.summary||''}`, 'info');
+    setStep(6, 'done');
+  } catch(e) { log('K-Shape失败: '+e, 'err'); }
+}
+
+async function runSAR() {
+  log('📡 启动 SAR 交叉验证...');
+  try {
+    const r = await fetch(API+'/pipeline/sar', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({year_start:2014,year_end:2024})});
+    const d = await r.json();
+    log(`✓ SAR验证完成: ${d.result?.summary||''}`, 'info');
+  } catch(e) { log('SAR失败: '+e, 'err'); }
+}
+
+async function exportAll() {
+  log('💾 打包导出全部结果...');
+  try {
+    const r = await fetch(API+'/workspace');
+    const d = await r.json();
+    log(`✓ 工作区共 ${d.files?.length||0} 个文件/目录`, 'info');
+    // Trigger download
+    window.open(API+'/results/export', '_blank');
+  } catch(e) { log('导出失败: '+e, 'err'); }
+}
+
+// ── Results ──
+async function refreshResults() {
+  try {
+    const r = await fetch(API+'/workspace'); const d = await r.json();
+    const list = document.getElementById('results-list');
+    if(!d.files?.length) { list.innerHTML = '<p style="color:var(--text-dim)">暂无结果文件</p>'; return; }
+    list.innerHTML = d.files.map(f =>
+      `<div style="padding:5px 0;border-bottom:1px solid var(--border);font-size:11px;display:flex;justify-content:space-between">
+        <span>${f.type==='dir'?'📁':'📄'} ${f.name}</span>
+        <span style="color:var(--text-dim)">${f.type==='file'?(f.size/1024).toFixed(1)+' KB':''}</span>
+      </div>`
+    ).join('');
+  } catch(e) {}
+}
+
+// ── Map ──
+const DABAOSHAN = [24.556, 113.72];
+const lmap = (() => {
+  let map, osm, sat, aoiLayer, sampleMarkers=[];
+  function init() {
+    map = L.map('map').setView(DABAOSHAN, 13);
+    osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19}).addTo(map);
+    sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19});
+    // Default AOI rectangle
+    aoiLayer = L.rectangle([[24.515,113.68],[24.585,113.76]], {color:'#ff6d00',weight:2,fill:false,dashArray:'5 5'}).addTo(map);
+    map.on('mousemove', e => sb('coords', `Lon: ${e.latlng.lng.toFixed(5)}, Lat: ${e.latlng.lat.toFixed(5)}`));
+    log('🗺 地图初始化完成 — 大宝山矿区 (113.72°E, 24.56°N)');
+  }
+  let useSat = false;
+  function toggleBase() {
+    useSat = !useSat;
+    if(useSat) { map.removeLayer(osm); map.addLayer(sat); }
+    else { map.removeLayer(sat); map.addLayer(osm); }
+  }
+  function toggleAOI() {
+    if(map.hasLayer(aoiLayer)) map.removeLayer(aoiLayer);
+    else map.addLayer(aoiLayer);
+  }
+  function setAOI(geojson, center) {
+    // Remove old AOI layer
+    if (aoiLayer) map.removeLayer(aoiLayer);
+    // Add new GeoJSON AOI
+    aoiLayer = L.geoJSON(geojson, {
+      style: {color:'#ff6d00', weight:2, fillColor:'#ff9800', fillOpacity:0.15}
+    }).addTo(map);
+    // Fit map to new AOI bounds
+    if (center) map.setView(center, 13);
+    else map.fitBounds(aoiLayer.getBounds().pad(0.1));
+  }
+  function setSamples(classes, names) {
+    // Remove old sample layers
+    sampleMarkers.forEach(l => map.removeLayer(l));
+    sampleMarkers = [];
+    // Add colored markers per class
+    for (const [clsVal, info] of Object.entries(classes)) {
+      const gj = info.geojson;
+      const color = info.color;
+      const label = info.label + ' (' + info.count + ')';
+      const layer = L.geoJSON(gj, {
+        pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+          radius: 6, fillColor: color, color: '#fff', weight: 1,
+          fillOpacity: 0.9
+        }),
+      }).bindPopup(label).addTo(map);
+      sampleMarkers.push(layer);
+    }
+    log('🗺 地图已更新：' + sampleMarkers.length + ' 个样本类图层', 'info');
+  }
+  function toggleSamples() {
+    if (sampleMarkers.length === 0) { log('请先导入训练样本'); return; }
+    const visible = map.hasLayer(sampleMarkers[0]);
+    sampleMarkers.forEach(l => visible ? map.removeLayer(l) : map.addLayer(l));
+  }
+  return { init, toggleBase, toggleAOI, setAOI, setSamples, toggleSamples, map:()=>map };
+})();
+
+// ── Server Check ──
+async function checkServer() {
+  try {
+    const r = await fetch(API+'/status'); await r.json();
+    STATE.serverOn = true;
+    document.getElementById('dot-server').classList.add('on');
+    document.getElementById('dot-server').classList.remove('off');
+    sb('time', 'Connected');
+  } catch(e) {
+    STATE.serverOn = false;
+    document.getElementById('dot-server').classList.add('off');
+    document.getElementById('dot-server').classList.remove('on');
+    sb('time', 'Offline');
+  }
+}
+
+// ── Init ──
+document.addEventListener('DOMContentLoaded', () => {
+  lmap.init();
+  checkServer();
+  loadSettings();
+  setInterval(checkServer, 30000);
+  log('eco_toolbox v2 initialized');
+  log('Click menu bar or left toolbox to begin');
+  log('Tip: Use Project Wizard to choose data source path');
+  setTimeout(() => openModal('modal-wizard'), 600);
+});
+</script>
+</body>
+</html>
