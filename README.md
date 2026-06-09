@@ -203,7 +203,13 @@ Output: `dist/eco_toolbox.exe` (single-file, ~400-600 MB due to bundled geospati
 
 ## License and Attribution
 
-This project incorporates code adapted from the MIT-licensed repository "Regional-ecological-time-series-monitoring-based-on-LandTrendr". See `NOTICE.md` for detailed attributions covering the LandTrendr JS generator, fitted time series analysis, K-Shape clustering, and SAR detection modules.
+This toolbox is built upon and summarizes content from the following repositories:
+
+- [SCAU_Landtrendr-LULC-computation](https://github.com/skyscanding/SCAU_Landtrendr-LULC-computation.git) (primary)
+- [SCAU_ecosystem-service-computation](https://github.com/skyscanding/SCAU_ecosystem-service-computation.git) (primary)
+- [Urban-design-and-transport-spatial-computing-toolkit](https://github.com/skyscanding/Urban-design-and-transport-_-spatial-computing-toolkit.git)
+
+This project also incorporates code adapted from the MIT-licensed repository "Regional-ecological-time-series-monitoring-based-on-LandTrendr". See `NOTICE.md` for detailed attributions covering the LandTrendr JS generator, fitted time series analysis, K-Shape clustering, and SAR detection modules.
 
 ## Dependencies
 
